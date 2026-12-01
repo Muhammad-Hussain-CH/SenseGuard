@@ -14,5 +14,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SenseGuard.Core\SenseGuard.Core.csproj" />
+    <ProjectReference Include="..\SenseGuard.Data\SenseGuard.Data.csproj" />
   </ItemGroup>
 </Project>

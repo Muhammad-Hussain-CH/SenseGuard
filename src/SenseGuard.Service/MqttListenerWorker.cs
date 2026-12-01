@@ -2,13 +2,14 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using MQTTnet;
+using SenseGuard.Core.Interfaces;
 using SenseGuard.Core.Models;
 
 namespace SenseGuard.Service;
 
 /// <summary>
 /// Background service that connects to the MQTT broker, subscribes to
-/// SenseGuard topics, and converts incoming messages into SensorReadings.
+/// SenseGuard topics, parses incoming messages, and saves them to the database.
 /// Automatically reconnects if the broker becomes unavailable.
 /// </summary>
 public sealed class MqttListenerWorker : BackgroundService
@@ -17,13 +18,18 @@ public sealed class MqttListenerWorker : BackgroundService
 
     private readonly ILogger<MqttListenerWorker> _logger;
     private readonly MqttSettings _settings;
+    private readonly IReadingRepository _repository;
     private readonly MqttClientFactory _factory = new();
     private readonly IMqttClient _client;
 
-    public MqttListenerWorker(ILogger<MqttListenerWorker> logger, IOptions<MqttSettings> settings)
+    public MqttListenerWorker(
+        ILogger<MqttListenerWorker> logger,
+        IOptions<MqttSettings> settings,
+        IReadingRepository repository)
     {
         _logger = logger;
         _settings = settings.Value;
+        _repository = repository;
         _client = _factory.CreateMqttClient();
         _client.ApplicationMessageReceivedAsync += OnMessageReceivedAsync;
     }
@@ -71,23 +77,30 @@ public sealed class MqttListenerWorker : BackgroundService
         }
     }
 
-    private Task OnMessageReceivedAsync(MqttApplicationMessageReceivedEventArgs e)
+    private async Task OnMessageReceivedAsync(MqttApplicationMessageReceivedEventArgs e)
     {
         var topic = e.ApplicationMessage.Topic;
         var payload = e.ApplicationMessage.ConvertPayloadToString();
 
-        if (TryParseReading(topic, payload, out var reading))
-        {
-            _logger.LogInformation(
-                "Reading received | Device: {Device} | Sensor: {Sensor} | Value: {Value}",
-                reading.DeviceId, reading.SensorType, reading.Value);
-        }
-        else
+        if (!TryParseReading(topic, payload, out var reading))
         {
             _logger.LogWarning("Ignored invalid message on '{Topic}': {Payload}", topic, payload);
+            return;
         }
 
-        return Task.CompletedTask;
+        try
+        {
+            await _repository.SaveAsync(reading);
+
+            _logger.LogInformation(
+                "Saved reading | Device: {Device} | Sensor: {Sensor} | Value: {Value}",
+                reading.DeviceId, reading.SensorType, reading.Value);
+        }
+        catch (Exception ex)
+        {
+            // A database problem must never crash the listener.
+            _logger.LogError(ex, "Failed to save reading from {Device}", reading.DeviceId);
+        }
     }
 
     /// <summary>

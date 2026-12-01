@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/SenseGuard.Core/SenseGuard.Core.csproj" />
     <Project Path="src/SenseGuard.Dashboard/SenseGuard.Dashboard.csproj" />
+    <Project Path="src/SenseGuard.Data/SenseGuard.Data.csproj" />
     <Project Path="src/SenseGuard.Service/SenseGuard.Service.csproj" />
   </Folder>
 </Solution>
