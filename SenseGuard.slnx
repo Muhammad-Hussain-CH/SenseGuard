@@ -5,4 +5,7 @@
     <Project Path="src/SenseGuard.Data/SenseGuard.Data.csproj" />
     <Project Path="src/SenseGuard.Service/SenseGuard.Service.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SenseGuard.Simulator/SenseGuard.Simulator.csproj" />
+  </Folder>
 </Solution>
