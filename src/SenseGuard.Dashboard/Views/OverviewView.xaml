@@ -77,7 +77,7 @@
                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,0">
                                     <TextBlock x:Name="Value" Text="{Binding PrimaryValue}" Style="{StaticResource BigValueStyle}"/>
                                     <TextBlock Text="{Binding SecondaryValue}" FontSize="20"
-                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                VerticalAlignment="Bottom" Margin="16,0,0,7"/>
                                 </StackPanel>
 
@@ -96,26 +96,26 @@
                         <!-- Status decides every color on the card. No color logic in C#. -->
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding Status}" Value="Normal">
-                                <Setter TargetName="Pill" Property="Background" Value="{StaticResource NormalSoftBrush}"/>
+                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource NormalSoftBrush}"/>
                                 <Setter TargetName="PillText" Property="Text" Value="Normal"/>
-                                <Setter TargetName="PillText" Property="Foreground" Value="{StaticResource NormalBrush}"/>
-                                <Setter TargetName="Spark" Property="Stroke" Value="{StaticResource NormalBrush}"/>
+                                <Setter TargetName="PillText" Property="Foreground" Value="{DynamicResource NormalBrush}"/>
+                                <Setter TargetName="Spark" Property="Stroke" Value="{DynamicResource NormalBrush}"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Status}" Value="Critical">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource CriticalBrush}"/>
-                                <Setter TargetName="Value" Property="Foreground" Value="{StaticResource CriticalBrush}"/>
-                                <Setter TargetName="Pill" Property="Background" Value="{StaticResource CriticalSoftBrush}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource CriticalBrush}"/>
+                                <Setter TargetName="Value" Property="Foreground" Value="{DynamicResource CriticalBrush}"/>
+                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource CriticalSoftBrush}"/>
                                 <Setter TargetName="PillText" Property="Text" Value="Critical"/>
-                                <Setter TargetName="PillText" Property="Foreground" Value="{StaticResource CriticalBrush}"/>
-                                <Setter TargetName="Spark" Property="Stroke" Value="{StaticResource CriticalBrush}"/>
+                                <Setter TargetName="PillText" Property="Foreground" Value="{DynamicResource CriticalBrush}"/>
+                                <Setter TargetName="Spark" Property="Stroke" Value="{DynamicResource CriticalBrush}"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Status}" Value="Offline">
-                                <Setter TargetName="Card" Property="Background" Value="{StaticResource TileBrush}"/>
-                                <Setter TargetName="Value" Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                <Setter TargetName="Pill" Property="Background" Value="{StaticResource OfflineSoftBrush}"/>
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource TileBrush}"/>
+                                <Setter TargetName="Value" Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource OfflineSoftBrush}"/>
                                 <Setter TargetName="PillText" Property="Text" Value="Offline"/>
-                                <Setter TargetName="PillText" Property="Foreground" Value="{StaticResource OfflineBrush}"/>
-                                <Setter TargetName="Spark" Property="Stroke" Value="{StaticResource OfflineBrush}"/>
+                                <Setter TargetName="PillText" Property="Foreground" Value="{DynamicResource OfflineBrush}"/>
+                                <Setter TargetName="Spark" Property="Stroke" Value="{DynamicResource OfflineBrush}"/>
                             </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>

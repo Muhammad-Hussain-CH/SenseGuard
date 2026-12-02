@@ -5,8 +5,8 @@
         xmlns:views="clr-namespace:SenseGuard.Dashboard.Views"
         Title="SenseGuard" Width="1280" Height="800" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource WindowBackgroundBrush}"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource AppFont}">
 
     <!-- Which View to show for each ViewModel: WPF picks automatically. -->
@@ -26,27 +26,27 @@
         </Grid.ColumnDefinitions>
 
         <!-- Sidebar -->
-        <Border Grid.Column="0" Background="{StaticResource SidebarBrush}"
-                BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,1,0">
             <DockPanel Margin="16,22,16,18">
 
                 <!-- Logo -->
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,30">
                     <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" FontSize="22"
-                               Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
                     <TextBlock Text="SenseGuard" FontSize="19" FontWeight="SemiBold"
                                Margin="10,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <!-- Broker status, pinned to the bottom -->
+                <!-- Broker status, pinned to the very bottom -->
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="10,0,0,0">
                     <Ellipse Width="8" Height="8" VerticalAlignment="Center">
                         <Ellipse.Style>
                             <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{StaticResource CriticalBrush}"/>
+                                <Setter Property="Fill" Value="{DynamicResource CriticalBrush}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsBrokerConnected}" Value="True">
-                                        <Setter Property="Fill" Value="{StaticResource NormalBrush}"/>
+                                        <Setter Property="Fill" Value="{DynamicResource NormalBrush}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -65,6 +65,25 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </StackPanel>
+
+                <!-- Theme switch: System / Light / Dark (sits just above the broker status) -->
+                <ListBox DockPanel.Dock="Bottom" Margin="0,0,0,16"
+                         ItemsSource="{Binding ThemeOptions}"
+                         SelectedItem="{Binding SelectedThemeOption}"
+                         Style="{StaticResource SegmentedListStyle}"
+                         ItemContainerStyle="{StaticResource SegmentItemStyle}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                       ToolTip="{Binding Label}"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
 
                 <!-- Navigation -->
                 <ListBox ItemsSource="{Binding NavigationItems}"

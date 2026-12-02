@@ -15,6 +15,7 @@ public partial class App : Application
         var builder = Host.CreateApplicationBuilder();
 
         // Services
+        builder.Services.AddSingleton<ThemeService>();
         builder.Services.AddSingleton<LiveDataService>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<LiveDataService>());
 
@@ -29,6 +30,9 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Apply the saved theme BEFORE the window appears, so it never flashes the wrong colors.
+        _host.Services.GetRequiredService<ThemeService>().Initialize();
 
         // Show the window first, so the ViewModels are listening before data starts flowing.
         _host.Services.GetRequiredService<MainWindow>().Show();

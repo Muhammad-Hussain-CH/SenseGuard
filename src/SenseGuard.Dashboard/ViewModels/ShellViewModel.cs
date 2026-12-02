@@ -6,12 +6,16 @@ using SenseGuard.Dashboard.Services;
 namespace SenseGuard.Dashboard.ViewModels;
 
 /// <summary>
-/// The main window: sidebar navigation and broker connection status.
+/// The main window: sidebar navigation, theme switch, and broker connection status.
 /// </summary>
 public partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel(OverviewViewModel overview, LiveDataService liveData)
+    private readonly ThemeService _themeService;
+
+    public ShellViewModel(OverviewViewModel overview, LiveDataService liveData, ThemeService themeService)
     {
+        _themeService = themeService;
+
         // Icons are Segoe Fluent Icons glyph codes.
         NavigationItems =
         [
@@ -23,7 +27,15 @@ public partial class ShellViewModel : ObservableObject
             new("Settings", "\uE713", new PlaceholderViewModel("Settings", "Broker address and notification settings.")),
         ];
 
+        ThemeOptions =
+        [
+            new(AppTheme.System, "\uE7F4", "Follow Windows"),
+            new(AppTheme.Light, "\uE706", "Light"),
+            new(AppTheme.Dark, "\uE708", "Dark"),
+        ];
+
         SelectedItem = NavigationItems[0];
+        SelectedThemeOption = ThemeOptions.First(option => option.Theme == themeService.SelectedTheme);
         IsBrokerConnected = liveData.IsConnected;
 
         liveData.ConnectionChanged += connected =>
@@ -32,11 +44,23 @@ public partial class ShellViewModel : ObservableObject
 
     public ObservableCollection<NavigationItem> NavigationItems { get; }
 
+    public IReadOnlyList<ThemeOption> ThemeOptions { get; }
+
     [ObservableProperty]
     public partial NavigationItem SelectedItem { get; set; }
-        [ObservableProperty]
+
+    [ObservableProperty]
+    public partial ThemeOption SelectedThemeOption { get; set; }
+
+    [ObservableProperty]
     public partial bool IsBrokerConnected { get; set; }
+
+    // Generated hook: runs automatically whenever SelectedThemeOption changes.
+    partial void OnSelectedThemeOptionChanged(ThemeOption value) => _themeService.SetTheme(value.Theme);
 }
 
 /// <summary>One entry in the sidebar: its label, icon, and the page it opens.</summary>
 public sealed record NavigationItem(string Title, string Icon, ObservableObject Page);
+
+/// <summary>One choice in the theme switch.</summary>
+public sealed record ThemeOption(AppTheme Theme, string Icon, string Label);

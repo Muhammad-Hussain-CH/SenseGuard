@@ -8,7 +8,7 @@
         <Border Style="{StaticResource CardStyle}" Margin="0,28,0,0" Padding="32">
             <StackPanel HorizontalAlignment="Center">
                 <TextBlock Text="&#xE822;" FontFamily="{StaticResource IconFont}" FontSize="32"
-                           Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                           Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
                 <TextBlock Text="This screen is coming in a later stage" Style="{StaticResource SubtitleStyle}"
                            Margin="0,12,0,0" HorizontalAlignment="Center"/>
             </StackPanel>
