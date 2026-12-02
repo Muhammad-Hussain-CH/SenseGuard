@@ -1,15 +1,21 @@
 ﻿using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SenseGuard.Core.Models;
 using SenseGuard.Dashboard.Services;
 
 namespace SenseGuard.Dashboard.ViewModels;
 
 /// <summary>
-/// The main window: sidebar navigation, theme switch, and broker connection status.
+/// The main window: sidebar navigation, theme switch, broker status, and toast notifications.
 /// </summary>
 public partial class ShellViewModel : ObservableObject
 {
+    private const int MaxToasts = 3;
+    private static readonly TimeSpan ToastLifetime = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan ToastFadeOut = TimeSpan.FromMilliseconds(250);
+
     private readonly ThemeService _themeService;
 
     public ShellViewModel(OverviewViewModel overview, LiveDataService liveData, ThemeService themeService)
@@ -40,11 +46,17 @@ public partial class ShellViewModel : ObservableObject
 
         liveData.ConnectionChanged += connected =>
             Application.Current?.Dispatcher.InvokeAsync(() => IsBrokerConnected = connected);
+
+        liveData.AlertReceived += alert =>
+            Application.Current?.Dispatcher.InvokeAsync(() => ShowToast(alert));
     }
 
     public ObservableCollection<NavigationItem> NavigationItems { get; }
 
     public IReadOnlyList<ThemeOption> ThemeOptions { get; }
+
+    /// <summary>Pop-up notifications currently on screen (newest last, shown at the bottom).</summary>
+    public ObservableCollection<ToastViewModel> Toasts { get; } = new();
 
     [ObservableProperty]
     public partial NavigationItem SelectedItem { get; set; }
@@ -57,6 +69,36 @@ public partial class ShellViewModel : ObservableObject
 
     // Generated hook: runs automatically whenever SelectedThemeOption changes.
     partial void OnSelectedThemeOptionChanged(ThemeOption value) => _themeService.SetTheme(value.Theme);
+
+    // "async void" is acceptable here: a fire-and-forget UI action that nobody awaits.
+    private async void ShowToast(Alert alert)
+    {
+        var toast = new ToastViewModel(alert);
+        Toasts.Add(toast);
+
+        // Never stack more than a few: the oldest one makes room.
+        while (Toasts.Count > MaxToasts)
+        {
+            Toasts.RemoveAt(0);
+        }
+
+        await Task.Delay(ToastLifetime);
+        await CloseToastAsync(toast);
+    }
+
+    /// <summary>Fades a toast out, then removes it. Bound to the ✕ button (as CloseToastCommand).</summary>
+    [RelayCommand]
+    private async Task CloseToastAsync(ToastViewModel toast)
+    {
+        if (!Toasts.Contains(toast) || toast.IsClosing)
+        {
+            return; // already gone, or already closing
+        }
+
+        toast.IsClosing = true; // the XAML trigger plays the fade-out animation
+        await Task.Delay(ToastFadeOut);
+        Toasts.Remove(toast);
+    }
 }
 
 /// <summary>One entry in the sidebar: its label, icon, and the page it opens.</summary>

@@ -9,14 +9,39 @@
         Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource AppFont}">
 
-    <!-- Which View to show for each ViewModel: WPF picks automatically. -->
     <Window.Resources>
+        <!-- Which View to show for each ViewModel: WPF picks automatically. -->
         <DataTemplate DataType="{x:Type vm:OverviewViewModel}">
             <views:OverviewView/>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
             <views:PlaceholderView/>
         </DataTemplate>
+
+        <!-- Small ✕ button used on toasts -->
+        <Style x:Key="ToastCloseButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="Dismiss"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBackground" Background="Transparent" CornerRadius="6" Width="26" Height="26">
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBackground" Property="Background" Value="{DynamicResource NavHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -106,5 +131,92 @@
 
         <!-- Page content: whichever page is selected in the sidebar -->
         <ContentControl Grid.Column="1" Content="{Binding SelectedItem.Page}" Margin="36,30,36,24"/>
+
+        <!-- Toast notifications: float over the page in the bottom-right corner -->
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Toasts}" Width="380"
+                      HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,24"
+                      Panel.ZIndex="10" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:ToastViewModel}">
+                    <Border x:Name="Toast" Background="{DynamicResource CardBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="16,14" Margin="0,10,0,0" Opacity="0">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="Slide" X="40"/>
+                        </Border.RenderTransform>
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.3" Color="Black"/>
+                        </Border.Effect>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border x:Name="IconCircle" Width="32" Height="32" CornerRadius="16" VerticalAlignment="Top">
+                                <TextBlock x:Name="Icon" FontFamily="{StaticResource IconFont}" FontSize="15"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Margin="12,0,8,0">
+                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Message}" Style="{StaticResource CaptionStyle}"
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                           MaxHeight="34" Margin="0,3,0,0"/>
+                            </StackPanel>
+
+                            <Button Grid.Column="2" Style="{StaticResource ToastCloseButtonStyle}"
+                                    Command="{Binding DataContext.CloseToastCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}"/>
+                        </Grid>
+                    </Border>
+
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsCritical}" Value="True">
+                            <Setter TargetName="IconCircle" Property="Background" Value="{DynamicResource CriticalSoftBrush}"/>
+                            <Setter TargetName="Icon" Property="Text" Value="&#xE7BA;"/>
+                            <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource CriticalBrush}"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsCritical}" Value="False">
+                            <Setter TargetName="IconCircle" Property="Background" Value="{DynamicResource NormalSoftBrush}"/>
+                            <Setter TargetName="Icon" Property="Text" Value="&#xE73E;"/>
+                            <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource NormalBrush}"/>
+                        </DataTrigger>
+
+                        <!-- Entrance: fade in while sliding in from the right -->
+                        <EventTrigger RoutedEvent="Loaded" SourceName="Toast">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="Toast" Storyboard.TargetProperty="Opacity"
+                                                     To="1" Duration="0:0:0.25"/>
+                                    <DoubleAnimation Storyboard.TargetName="Slide" Storyboard.TargetProperty="X"
+                                                     To="0" Duration="0:0:0.3">
+                                        <DoubleAnimation.EasingFunction>
+                                            <CubicEase EasingMode="EaseOut"/>
+                                        </DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+
+                        <!-- Exit: fade out while sliding back to the right -->
+                        <DataTrigger Binding="{Binding IsClosing}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Toast" Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="0:0:0.2"/>
+                                        <DoubleAnimation Storyboard.TargetName="Slide" Storyboard.TargetProperty="X"
+                                                         To="40" Duration="0:0:0.2"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </Grid>
 </Window>
