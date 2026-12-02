@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using SenseGuard.Service.Alerts;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using MQTTnet;
@@ -19,17 +20,20 @@ public sealed class MqttListenerWorker : BackgroundService
     private readonly ILogger<MqttListenerWorker> _logger;
     private readonly MqttSettings _settings;
     private readonly IReadingRepository _repository;
+    private readonly AlertEngine _alertEngine;
     private readonly MqttClientFactory _factory = new();
     private readonly IMqttClient _client;
 
     public MqttListenerWorker(
         ILogger<MqttListenerWorker> logger,
         IOptions<MqttSettings> settings,
-        IReadingRepository repository)
+        IReadingRepository repository,
+        AlertEngine alertEngine)
     {
         _logger = logger;
         _settings = settings.Value;
         _repository = repository;
+        _alertEngine = alertEngine;
         _client = _factory.CreateMqttClient();
         _client.ApplicationMessageReceivedAsync += OnMessageReceivedAsync;
     }
@@ -88,6 +92,9 @@ public sealed class MqttListenerWorker : BackgroundService
             return;
         }
 
+        // Check alerts FIRST: a database problem must never delay a safety warning.
+        _alertEngine.ProcessReading(reading);
+
         try
         {
             await _repository.SaveAsync(reading);
@@ -98,7 +105,6 @@ public sealed class MqttListenerWorker : BackgroundService
         }
         catch (Exception ex)
         {
-            // A database problem must never crash the listener.
             _logger.LogError(ex, "Failed to save reading from {Device}", reading.DeviceId);
         }
     }
