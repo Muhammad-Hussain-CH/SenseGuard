@@ -1,0 +1,141 @@
+﻿<UserControl x:Class="SenseGuard.Dashboard.Views.OverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SenseGuard.Dashboard.ViewModels">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Grid.Row="0">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentTimeText}"
+                       Style="{StaticResource SubtitleStyle}" Margin="0,10,0,0"/>
+            <StackPanel>
+                <TextBlock Text="Overview" Style="{StaticResource PageTitleStyle}"/>
+                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource SubtitleStyle}" Margin="0,4,0,0"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Summary tiles -->
+        <UniformGrid Grid.Row="1" Columns="3" Margin="0,24,0,24">
+            <Border Style="{StaticResource StatTileStyle}" Margin="0,0,12,0">
+                <StackPanel>
+                    <TextBlock Text="Online" Style="{StaticResource CaptionStyle}"/>
+                    <TextBlock Text="{Binding OnlineSummary}" Style="{StaticResource StatValueStyle}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatTileStyle}" Margin="0,0,12,0">
+                <StackPanel>
+                    <TextBlock Text="Offline" Style="{StaticResource CaptionStyle}"/>
+                    <TextBlock Text="{Binding OfflineCount}" Style="{StaticResource StatValueStyle}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource StatTileStyle}">
+                <StackPanel>
+                    <TextBlock Text="Readings this session" Style="{StaticResource CaptionStyle}"/>
+                    <TextBlock Text="{Binding ReadingsReceived, StringFormat={}{0:N0}}"
+                               Style="{StaticResource StatValueStyle}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Device cards -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Devices}" Margin="0,0,-16,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" VerticalAlignment="Top"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
+                        <Border x:Name="Card" Style="{StaticResource CardStyle}" Margin="0,0,16,16">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <!-- Name, sensors and status pill -->
+                                <Grid Grid.Row="0">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DisplayName}" Style="{StaticResource CardTitleStyle}"/>
+                                        <TextBlock Text="{Binding SensorsText}" Style="{StaticResource CaptionStyle}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Border x:Name="Pill" Style="{StaticResource PillStyle}">
+                                        <TextBlock x:Name="PillText" FontSize="11" FontWeight="SemiBold"/>
+                                    </Border>
+                                </Grid>
+
+                                <!-- The hero value -->
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,0">
+                                    <TextBlock x:Name="Value" Text="{Binding PrimaryValue}" Style="{StaticResource BigValueStyle}"/>
+                                    <TextBlock Text="{Binding SecondaryValue}" FontSize="20"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               VerticalAlignment="Bottom" Margin="16,0,0,7"/>
+                                </StackPanel>
+
+                                <!-- Sparkline: recent trend -->
+                                <Viewbox Grid.Row="2" Stretch="Fill" Height="36" Margin="0,10,0,12">
+                                    <Canvas Width="240" Height="36">
+                                        <Polyline x:Name="Spark" Points="{Binding SparklinePoints}"
+                                                  StrokeThickness="2" StrokeLineJoin="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+
+                                <TextBlock Grid.Row="3" Text="{Binding LastSeenText}" Style="{StaticResource CaptionStyle}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Status decides every color on the card. No color logic in C#. -->
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Status}" Value="Normal">
+                                <Setter TargetName="Pill" Property="Background" Value="{StaticResource NormalSoftBrush}"/>
+                                <Setter TargetName="PillText" Property="Text" Value="Normal"/>
+                                <Setter TargetName="PillText" Property="Foreground" Value="{StaticResource NormalBrush}"/>
+                                <Setter TargetName="Spark" Property="Stroke" Value="{StaticResource NormalBrush}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Status}" Value="Critical">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource CriticalBrush}"/>
+                                <Setter TargetName="Value" Property="Foreground" Value="{StaticResource CriticalBrush}"/>
+                                <Setter TargetName="Pill" Property="Background" Value="{StaticResource CriticalSoftBrush}"/>
+                                <Setter TargetName="PillText" Property="Text" Value="Critical"/>
+                                <Setter TargetName="PillText" Property="Foreground" Value="{StaticResource CriticalBrush}"/>
+                                <Setter TargetName="Spark" Property="Stroke" Value="{StaticResource CriticalBrush}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Status}" Value="Offline">
+                                <Setter TargetName="Card" Property="Background" Value="{StaticResource TileBrush}"/>
+                                <Setter TargetName="Value" Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
+                                <Setter TargetName="Pill" Property="Background" Value="{StaticResource OfflineSoftBrush}"/>
+                                <Setter TargetName="PillText" Property="Text" Value="Offline"/>
+                                <Setter TargetName="PillText" Property="Foreground" Value="{StaticResource OfflineBrush}"/>
+                                <Setter TargetName="Spark" Property="Stroke" Value="{StaticResource OfflineBrush}"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Empty state: shown only while no device has reported yet -->
+        <TextBlock Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                   Text="Waiting for devices. Start the simulator or power on a SenseGuard device.">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource SubtitleStyle}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Devices.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</UserControl>

@@ -1,4 +1,5 @@
-﻿using SenseGuard.Service.Alerts;
+﻿using SenseGuard.Core.Mqtt;
+using SenseGuard.Service.Alerts;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -86,7 +87,7 @@ public sealed class MqttListenerWorker : BackgroundService
         var topic = e.ApplicationMessage.Topic;
         var payload = e.ApplicationMessage.ConvertPayloadToString();
 
-        if (!TryParseReading(topic, payload, out var reading))
+        if (!SensorReadingParser.TryParse(topic, payload, out var reading))
         {
             _logger.LogWarning("Ignored invalid message on '{Topic}': {Payload}", topic, payload);
             return;
@@ -109,39 +110,8 @@ public sealed class MqttListenerWorker : BackgroundService
         }
     }
 
-    /// <summary>
-    /// Parses a topic like "senseguard/fridge1/temperature" with payload {"value": 4.5}.
-    /// Returns false for anything malformed instead of crashing the service.
-    /// </summary>
-    private static bool TryParseReading(
-        string topic, string payload, [NotNullWhen(true)] out SensorReading? reading)
-    {
-        reading = null;
-
-        var parts = topic.Split('/');
-        if (parts.Length != 3)
-        {
-            return false;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(payload);
-
-            if (!document.RootElement.TryGetProperty("value", out var valueElement) ||
-                !valueElement.TryGetDouble(out var value))
-            {
-                return false;
-            }
-
-            reading = new SensorReading(parts[1], parts[2], value, DateTime.UtcNow);
-            return true;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
+  
+   
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
