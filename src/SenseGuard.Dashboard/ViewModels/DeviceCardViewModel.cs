@@ -18,6 +18,9 @@ public partial class DeviceCardViewModel : ObservableObject
     private readonly Dictionary<string, double> _latestValues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<double> _history = new();
 
+    private bool _isOffline;
+    private bool _hasActiveIncident;
+
     public DeviceCardViewModel(string deviceKey)
     {
         DeviceKey = deviceKey;
@@ -73,10 +76,15 @@ public partial class DeviceCardViewModel : ObservableObject
             AddToSparkline(reading.Value);
         }
 
-        if (Status == DeviceStatus.Offline)
-        {
-            Status = DeviceStatus.Normal;
-        }
+        _isOffline = false;
+        UpdateStatus();
+    }
+
+    /// <summary>Called by the Overview when the alert engine opens or closes an incident for this device.</summary>
+    public void SetActiveIncident(bool hasActiveIncident)
+    {
+        _hasActiveIncident = hasActiveIncident;
+        UpdateStatus();
     }
 
     public void RefreshStatus(DateTime nowUtc, TimeSpan offlineAfter)
@@ -85,7 +93,7 @@ public partial class DeviceCardViewModel : ObservableObject
 
         if (silentFor >= offlineAfter)
         {
-            Status = DeviceStatus.Offline;
+            _isOffline = true;
             LastSeenText = $"No data for {FormatDuration(silentFor)} · last value shown";
         }
         else
@@ -94,7 +102,15 @@ public partial class DeviceCardViewModel : ObservableObject
                 ? "Updated just now"
                 : $"Updated {silentFor.TotalSeconds:F0} s ago";
         }
+
+        UpdateStatus();
     }
+
+    // Offline wins over Critical: a frozen value must never look live.
+    private void UpdateStatus() =>
+        Status = _isOffline ? DeviceStatus.Offline
+               : _hasActiveIncident ? DeviceStatus.Critical
+               : DeviceStatus.Normal;
 
     private void AddToSparkline(double value)
     {

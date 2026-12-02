@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Hosting;
+﻿using System.Text.Json;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
 using SenseGuard.Core.Models;
@@ -7,7 +8,7 @@ using SenseGuard.Core.Mqtt;
 namespace SenseGuard.Dashboard.Services;
 
 /// <summary>
-/// Subscribes to live sensor readings over MQTT so the dashboard updates instantly.
+/// Subscribes to live readings and alerts over MQTT so the dashboard updates instantly.
 /// Reconnects automatically if the broker becomes unavailable.
 /// </summary>
 public sealed class LiveDataService : BackgroundService
@@ -15,7 +16,6 @@ public sealed class LiveDataService : BackgroundService
     // These move to the Settings screen in Stage 4.
     private const string BrokerHost = "localhost";
     private const int BrokerPort = 1883;
-    private const string TopicFilter = "senseguard/#";
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
 
     private readonly ILogger<LiveDataService> _logger;
@@ -24,6 +24,9 @@ public sealed class LiveDataService : BackgroundService
 
     /// <summary>Raised on a background thread for every valid reading.</summary>
     public event Action<SensorReading>? ReadingReceived;
+
+    /// <summary>Raised on a background thread for every alert from the Service.</summary>
+    public event Action<Alert>? AlertReceived;
 
     /// <summary>Raised on a background thread when the broker connection changes.</summary>
     public event Action<bool>? ConnectionChanged;
@@ -62,7 +65,8 @@ public sealed class LiveDataService : BackgroundService
                     await _client.ConnectAsync(options, stoppingToken);
 
                     var subscribeOptions = _factory.CreateSubscribeOptionsBuilder()
-                        .WithTopicFilter(TopicFilter)
+                        .WithTopicFilter(MqttTopics.ReadingsFilter)
+                        .WithTopicFilter(MqttTopics.Alerts)
                         .Build();
 
                     await _client.SubscribeAsync(subscribeOptions, stoppingToken);
@@ -83,7 +87,22 @@ public sealed class LiveDataService : BackgroundService
         var topic = e.ApplicationMessage.Topic;
         var payload = e.ApplicationMessage.ConvertPayloadToString();
 
-        if (SensorReadingParser.TryParse(topic, payload, out var reading))
+        if (topic == MqttTopics.Alerts)
+        {
+            try
+            {
+                var alert = JsonSerializer.Deserialize<Alert>(payload);
+                if (alert is not null)
+                {
+                    AlertReceived?.Invoke(alert);
+                }
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning("Ignored malformed alert message: {Message}", ex.Message);
+            }
+        }
+        else if (SensorReadingParser.TryParse(topic, payload, out var reading))
         {
             ReadingReceived?.Invoke(reading);
         }

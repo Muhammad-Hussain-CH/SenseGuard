@@ -18,11 +18,13 @@ builder.Services.AddDbContextFactory<SenseGuardDbContext>(options =>
     options.UseSqlite($"Data Source={DatabasePaths.DefaultDatabasePath}"));
 builder.Services.AddSingleton<IReadingRepository, ReadingRepository>();
 
-// Alerts
+// Alerts: the engine, its queue, and every delivery channel (in delivery order)
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton(Channel.CreateUnbounded<Alert>());
 builder.Services.AddSingleton<AlertEngine>();
-builder.Services.AddSingleton<IAlertChannel, NtfyAlertChannel>();
+builder.Services.AddSingleton<IAlertChannel, DatabaseAlertChannel>(); // permanent history
+builder.Services.AddSingleton<IAlertChannel, MqttAlertChannel>();     // live dashboards
+builder.Services.AddSingleton<IAlertChannel, NtfyAlertChannel>();     // phone notifications
 
 // Background workers
 builder.Services.AddHostedService<MqttListenerWorker>();
@@ -36,6 +38,9 @@ var contextFactory = host.Services.GetRequiredService<IDbContextFactory<SenseGua
 await using (var db = await contextFactory.CreateDbContextAsync())
 {
     await db.Database.MigrateAsync();
+
+    // WAL mode lets the Dashboard read the database while the Service is writing to it.
+    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
 }
 
 await host.RunAsync();

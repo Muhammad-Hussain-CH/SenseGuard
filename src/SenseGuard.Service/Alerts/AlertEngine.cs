@@ -39,6 +39,7 @@ public sealed class AlertEngine
             {
                 Raise(new Alert(
                     reading.DeviceId,
+                    Alert.OfflineIncidentPrefix + reading.DeviceId,
                     AlertSeverity.Info,
                     $"{reading.DeviceId} is back online",
                     $"{reading.DeviceId} is sending data again.",
@@ -66,6 +67,7 @@ public sealed class AlertEngine
                 {
                     Raise(new Alert(
                         deviceId,
+                        Alert.OfflineIncidentPrefix + deviceId,
                         AlertSeverity.Critical,
                         $"{deviceId} is offline",
                         $"No data from {deviceId} for {silentFor.TotalSeconds:F0} seconds. Check its power and Wi-Fi.",
@@ -77,6 +79,7 @@ public sealed class AlertEngine
 
     private void EvaluateRule(ThresholdRule rule, SensorReading reading)
     {
+        // The incident key ties together the alert and its later "back to normal" message.
         var key = $"{rule.Name}|{reading.DeviceId}";
         var unit = UnitFor(reading.SensorType);
         _breaches.TryGetValue(key, out var state);
@@ -97,6 +100,7 @@ public sealed class AlertEngine
                 state.AlertSent = true;
                 Raise(new Alert(
                     reading.DeviceId,
+                    key,
                     AlertSeverity.Critical,
                     $"{rule.Name}: out of range",
                     $"{reading.DeviceId} {reading.SensorType} is {reading.Value:F1}{unit} " +
@@ -113,6 +117,7 @@ public sealed class AlertEngine
             {
                 Raise(new Alert(
                     reading.DeviceId,
+                    key,
                     AlertSeverity.Info,
                     $"{rule.Name}: back to normal",
                     $"{reading.DeviceId} {reading.SensorType} is {reading.Value:F1}{unit} again " +

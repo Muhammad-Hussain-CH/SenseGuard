@@ -8,6 +8,7 @@ public sealed class SenseGuardDbContext(DbContextOptions<SenseGuardDbContext> op
 {
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<Reading> Readings => Set<Reading>();
+    public DbSet<AlertRecord> Alerts => Set<AlertRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +32,18 @@ public sealed class SenseGuardDbContext(DbContextOptions<SenseGuardDbContext> op
                   .WithMany(d => d.Readings)
                   .HasForeignKey(r => r.DeviceId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AlertRecord>(entity =>
+        {
+            entity.Property(a => a.DeviceKey).HasMaxLength(64);
+            entity.Property(a => a.IncidentKey).HasMaxLength(200);
+            entity.Property(a => a.Title).HasMaxLength(200);
+            entity.Property(a => a.Message).HasMaxLength(500);
+
+            // "Latest alerts" and "alerts in a time range" both sort by time.
+            entity.HasIndex(a => a.TimestampUtc);
+            entity.HasIndex(a => a.IncidentKey);
         });
     }
 }
