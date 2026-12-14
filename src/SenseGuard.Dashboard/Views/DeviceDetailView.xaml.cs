@@ -1,26 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 
-namespace SenseGuard.Dashboard.Views
+namespace SenseGuard.Dashboard.Views;
+
+public partial class DeviceDetailView : UserControl
 {
-    /// <summary>
-    /// Interaction logic for DeviceDetailView.xaml
-    /// </summary>
-    public partial class DeviceDetailView : UserControl
+    public DeviceDetailView()
     {
-        public DeviceDetailView()
-        {
-            InitializeComponent();
-        }
+        InitializeComponent();
     }
 }

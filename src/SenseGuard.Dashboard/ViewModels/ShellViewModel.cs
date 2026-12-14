@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,7 +8,7 @@ using SenseGuard.Dashboard.Services;
 namespace SenseGuard.Dashboard.ViewModels;
 
 /// <summary>
-/// The main window: sidebar navigation, theme switch, broker status, and toast notifications.
+/// The main window: navigation, theme switch, broker status, and toast notifications.
 /// </summary>
 public partial class ShellViewModel : ObservableObject
 {
@@ -18,31 +18,39 @@ public partial class ShellViewModel : ObservableObject
 
     private readonly ThemeService _themeService;
 
-    public ShellViewModel(OverviewViewModel overview, LiveDataService liveData, ThemeService themeService)
+    public ShellViewModel(
+        OverviewViewModel overview,
+        LiveDataService liveData,
+        ThemeService themeService,
+        NavigationService navigation)
     {
         _themeService = themeService;
 
         // Icons are Segoe Fluent Icons glyph codes.
         NavigationItems =
         [
-            new("Overview", "\uE80F", overview),
-            new("Devices", "\uE772", new PlaceholderViewModel("Devices", "Rename devices and set their locations.")),
-            new("History", "\uE81C", new PlaceholderViewModel("History", "Interactive charts of past readings.")),
-            new("Alerts", "\uEA8F", new PlaceholderViewModel("Alerts", "A searchable log of every alert.")),
-            new("Rules", "\uE9E9", new PlaceholderViewModel("Rules", "Edit safe ranges and alert durations.")),
-            new("Settings", "\uE713", new PlaceholderViewModel("Settings", "Broker address and notification settings.")),
+            new("Overview", "", overview),
+            new("Devices", "", new PlaceholderViewModel("Devices", "Rename devices and set their locations.")),
+            new("History", "", new PlaceholderViewModel("History", "Interactive charts of past readings.")),
+            new("Alerts", "", new PlaceholderViewModel("Alerts", "A searchable log of every alert.")),
+            new("Rules", "", new PlaceholderViewModel("Rules", "Edit safe ranges and alert durations.")),
+            new("Settings", "", new PlaceholderViewModel("Settings", "Broker address and notification settings.")),
         ];
 
         ThemeOptions =
         [
-            new(AppTheme.System, "\uE7F4", "Follow Windows"),
-            new(AppTheme.Light, "\uE706", "Light"),
-            new(AppTheme.Dark, "\uE708", "Dark"),
+            new(AppTheme.System, "", "Follow Windows"),
+            new(AppTheme.Light, "", "Light"),
+            new(AppTheme.Dark, "", "Dark"),
         ];
 
+        CurrentPage = overview;
         SelectedItem = NavigationItems[0];
         SelectedThemeOption = ThemeOptions.First(option => option.Theme == themeService.SelectedTheme);
         IsBrokerConnected = liveData.IsConnected;
+
+        navigation.NavigationRequested += ShowPage;
+        navigation.BackRequested += ReturnToSelectedPage;
 
         liveData.ConnectionChanged += connected =>
             Application.Current?.Dispatcher.InvokeAsync(() => IsBrokerConnected = connected);
@@ -58,6 +66,10 @@ public partial class ShellViewModel : ObservableObject
     /// <summary>Pop-up notifications currently on screen (newest last, shown at the bottom).</summary>
     public ObservableCollection<ToastViewModel> Toasts { get; } = new();
 
+    /// <summary>The page shown on the right: a sidebar page, or a sub-page like a device's detail view.</summary>
+    [ObservableProperty]
+    public partial ObservableObject CurrentPage { get; set; }
+
     [ObservableProperty]
     public partial NavigationItem SelectedItem { get; set; }
 
@@ -67,8 +79,27 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBrokerConnected { get; set; }
 
-    // Generated hook: runs automatically whenever SelectedThemeOption changes.
+    /// <summary>Shows the page of the selected sidebar item (used by "back" and by sidebar clicks).</summary>
+    public void ReturnToSelectedPage() => ShowPage(SelectedItem.Page);
+
+    // Generated hooks: run automatically whenever these properties change.
+    partial void OnSelectedItemChanged(NavigationItem value) => ShowPage(value.Page);
+
     partial void OnSelectedThemeOptionChanged(ThemeOption value) => _themeService.SetTheme(value.Theme);
+
+    private void ShowPage(ObservableObject page)
+    {
+        if (ReferenceEquals(CurrentPage, page))
+        {
+            return;
+        }
+
+        var previous = CurrentPage;
+        CurrentPage = page;
+
+        // Sub-pages (like a device's detail view) clean up after themselves when left.
+        (previous as IDisposable)?.Dispose();
+    }
 
     // "async void" is acceptable here: a fire-and-forget UI action that nobody awaits.
     private async void ShowToast(Alert alert)

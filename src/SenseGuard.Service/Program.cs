@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SenseGuard.Core.Interfaces;
 using SenseGuard.Core.Models;
 using SenseGuard.Data;
@@ -17,9 +18,11 @@ builder.Services.Configure<NtfySettings>(builder.Configuration.GetSection("Ntfy"
 builder.Services.AddDbContextFactory<SenseGuardDbContext>(options =>
     options.UseSqlite($"Data Source={DatabasePaths.DefaultDatabasePath}"));
 builder.Services.AddSingleton<IReadingRepository, ReadingRepository>();
+builder.Services.AddSingleton<RuleRepository>();
 
-// Alerts: the engine, its queue, and every delivery channel (in delivery order)
+// Alerts: the rules, the engine, its queue, and every delivery channel (in delivery order)
 builder.Services.AddHttpClient();
+builder.Services.AddSingleton<RuleStore>();
 builder.Services.AddSingleton(Channel.CreateUnbounded<Alert>());
 builder.Services.AddSingleton<AlertEngine>();
 builder.Services.AddSingleton<IAlertChannel, DatabaseAlertChannel>(); // permanent history
@@ -42,5 +45,15 @@ await using (var db = await contextFactory.CreateDbContextAsync())
     // WAL mode lets the Dashboard read the database while the Service is writing to it.
     await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
 }
+
+// Seed the rules on first start, then load them from the database (the source of truth).
+var ruleRepository = host.Services.GetRequiredService<RuleRepository>();
+var defaultRules = host.Services.GetRequiredService<IOptions<AlertSettings>>().Value.Rules;
+await ruleRepository.SeedIfEmptyAsync(defaultRules);
+host.Services.GetRequiredService<RuleStore>().Replace(await ruleRepository.GetAllAsync());
+
+// Restore incidents that were still open when the Service last stopped.
+var openIncidents = await new AlertHistoryReader(contextFactory).GetActiveIncidentsAsync();
+host.Services.GetRequiredService<AlertEngine>().RestoreOpenIncidents(openIncidents);
 
 await host.RunAsync();

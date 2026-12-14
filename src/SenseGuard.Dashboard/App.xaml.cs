@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -20,9 +20,12 @@ public partial class App : Application
         builder.Services.AddDbContextFactory<SenseGuardDbContext>(options =>
             options.UseSqlite($"Data Source={DatabasePaths.DefaultDatabasePath}"));
         builder.Services.AddSingleton<AlertHistoryReader>();
+        builder.Services.AddSingleton<ReadingHistoryReader>();
+        builder.Services.AddSingleton<RuleRepository>();
 
         // Services
         builder.Services.AddSingleton<ThemeService>();
+        builder.Services.AddSingleton<NavigationService>();
         builder.Services.AddSingleton<LiveDataService>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<LiveDataService>());
 
@@ -30,6 +33,10 @@ public partial class App : Application
         builder.Services.AddSingleton<OverviewViewModel>();
         builder.Services.AddSingleton<ShellViewModel>();
         builder.Services.AddSingleton<MainWindow>();
+
+        // Factory: "give me a device key, get a ready detail page". DI supplies everything else it needs.
+        builder.Services.AddSingleton<Func<string, DeviceDetailViewModel>>(provider =>
+            deviceKey => ActivatorUtilities.CreateInstance<DeviceDetailViewModel>(provider, deviceKey));
 
         _host = builder.Build();
     }

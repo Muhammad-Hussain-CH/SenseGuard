@@ -1,7 +1,25 @@
-﻿<UserControl x:Class="SenseGuard.Dashboard.Views.OverviewView"
+<UserControl x:Class="SenseGuard.Dashboard.Views.OverviewView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:SenseGuard.Dashboard.ViewModels">
+
+    <UserControl.Resources>
+        <!-- An invisible button around each card: the card stays exactly as designed, but becomes clickable -->
+        <Style x:Key="CardButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="ToolTip" Value="Open device details"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -103,7 +121,7 @@
                     </TextBlock.Style>
                 </TextBlock>
 
-                <!-- Device cards -->
+                <!-- Device cards (click to open details) -->
                 <ItemsControl ItemsSource="{Binding Devices}" Margin="0,0,-16,0">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -113,48 +131,58 @@
 
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:DeviceCardViewModel}">
-                            <Border x:Name="Card" Style="{StaticResource CardStyle}" Margin="0,0,16,16">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
+                            <Button Style="{StaticResource CardButtonStyle}"
+                                    Command="{Binding DataContext.OpenDeviceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}">
+                                <Border x:Name="Card" Style="{StaticResource CardStyle}" Margin="0,0,16,16">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
 
-                                    <!-- Name, sensors and status pill -->
-                                    <Grid Grid.Row="0">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding DisplayName}" Style="{StaticResource CardTitleStyle}"/>
-                                            <TextBlock Text="{Binding SensorsText}" Style="{StaticResource CaptionStyle}" Margin="0,2,0,0"/>
+                                        <!-- Name, sensors and status pill -->
+                                        <Grid Grid.Row="0">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding DisplayName}" Style="{StaticResource CardTitleStyle}"/>
+                                                <TextBlock Text="{Binding SensorsText}" Style="{StaticResource CaptionStyle}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <Border x:Name="Pill" Style="{StaticResource PillStyle}">
+                                                <TextBlock x:Name="PillText" FontSize="11" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <!-- The hero value -->
+                                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,0">
+                                            <TextBlock x:Name="Value" Text="{Binding PrimaryValue}" Style="{StaticResource BigValueStyle}"/>
+                                            <TextBlock Text="{Binding SecondaryValue}" FontSize="20"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                       VerticalAlignment="Bottom" Margin="16,0,0,7"/>
                                         </StackPanel>
-                                        <Border x:Name="Pill" Style="{StaticResource PillStyle}">
-                                            <TextBlock x:Name="PillText" FontSize="11" FontWeight="SemiBold"/>
-                                        </Border>
+
+                                        <!-- Sparkline: recent trend -->
+                                        <Viewbox Grid.Row="2" Stretch="Fill" Height="36" Margin="0,10,0,12">
+                                            <Canvas Width="240" Height="36">
+                                                <Polyline x:Name="Spark" Points="{Binding SparklinePoints}"
+                                                          StrokeThickness="2" StrokeLineJoin="Round"/>
+                                            </Canvas>
+                                        </Viewbox>
+
+                                        <TextBlock Grid.Row="3" Text="{Binding LastSeenText}" Style="{StaticResource CaptionStyle}"/>
                                     </Grid>
+                                </Border>
+                            </Button>
 
-                                    <!-- The hero value -->
-                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,0">
-                                        <TextBlock x:Name="Value" Text="{Binding PrimaryValue}" Style="{StaticResource BigValueStyle}"/>
-                                        <TextBlock Text="{Binding SecondaryValue}" FontSize="20"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                   VerticalAlignment="Bottom" Margin="16,0,0,7"/>
-                                    </StackPanel>
-
-                                    <!-- Sparkline: recent trend -->
-                                    <Viewbox Grid.Row="2" Stretch="Fill" Height="36" Margin="0,10,0,12">
-                                        <Canvas Width="240" Height="36">
-                                            <Polyline x:Name="Spark" Points="{Binding SparklinePoints}"
-                                                      StrokeThickness="2" StrokeLineJoin="Round"/>
-                                        </Canvas>
-                                    </Viewbox>
-
-                                    <TextBlock Grid.Row="3" Text="{Binding LastSeenText}" Style="{StaticResource CaptionStyle}"/>
-                                </Grid>
-                            </Border>
-
-                            <!-- Status decides every color on the card. No color logic in C#. -->
                             <DataTemplate.Triggers>
+                                <!-- Hover: teal border hints that the card is clickable.
+                                     Listed first, so a Critical red border (below) always wins. -->
+                                <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                </Trigger>
+
+                                <!-- Status decides every color on the card. No color logic in C#. -->
                                 <DataTrigger Binding="{Binding Status}" Value="Normal">
                                     <Setter TargetName="Pill" Property="Background" Value="{DynamicResource NormalSoftBrush}"/>
                                     <Setter TargetName="PillText" Property="Text" Value="Normal"/>

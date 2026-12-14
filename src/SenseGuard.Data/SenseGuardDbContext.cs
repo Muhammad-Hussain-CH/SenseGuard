@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using SenseGuard.Core.Models;
 using SenseGuard.Data.Entities;
 
 namespace SenseGuard.Data;
@@ -9,6 +10,7 @@ public sealed class SenseGuardDbContext(DbContextOptions<SenseGuardDbContext> op
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<Reading> Readings => Set<Reading>();
     public DbSet<AlertRecord> Alerts => Set<AlertRecord>();
+    public DbSet<ThresholdRule> AlertRules => Set<ThresholdRule>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,6 +46,14 @@ public sealed class SenseGuardDbContext(DbContextOptions<SenseGuardDbContext> op
             // "Latest alerts" and "alerts in a time range" both sort by time.
             entity.HasIndex(a => a.TimestampUtc);
             entity.HasIndex(a => a.IncidentKey);
+        });
+
+        modelBuilder.Entity<ThresholdRule>(entity =>
+        {
+            entity.ToTable("AlertRules");
+            entity.Property(r => r.Name).HasMaxLength(100);
+            entity.Property(r => r.DeviceId).HasMaxLength(64);
+            entity.Property(r => r.SensorType).HasMaxLength(32);
         });
     }
 }

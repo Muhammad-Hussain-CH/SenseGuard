@@ -1,4 +1,4 @@
-﻿<Window x:Class="SenseGuard.Dashboard.MainWindow"
+<Window x:Class="SenseGuard.Dashboard.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:SenseGuard.Dashboard.ViewModels"
@@ -13,6 +13,9 @@
         <!-- Which View to show for each ViewModel: WPF picks automatically. -->
         <DataTemplate DataType="{x:Type vm:OverviewViewModel}">
             <views:OverviewView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DeviceDetailViewModel}">
+            <views:DeviceDetailView/>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
             <views:PlaceholderView/>
@@ -113,8 +116,13 @@
                 <!-- Navigation -->
                 <ListBox ItemsSource="{Binding NavigationItems}"
                          SelectedItem="{Binding SelectedItem}"
-                         Style="{StaticResource NavListStyle}"
-                         ItemContainerStyle="{StaticResource NavItemStyle}">
+                         Style="{StaticResource NavListStyle}">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavItemStyle}">
+                            <!-- Clicking the already-selected item (e.g. Overview while viewing a device) returns to it -->
+                            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="NavigationItem_Click"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
@@ -129,8 +137,8 @@
             </DockPanel>
         </Border>
 
-        <!-- Page content: whichever page is selected in the sidebar -->
-        <ContentControl Grid.Column="1" Content="{Binding SelectedItem.Page}" Margin="36,30,36,24"/>
+        <!-- Page content: the current page (a sidebar page or a device's detail view) -->
+        <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" Margin="36,30,36,24"/>
 
         <!-- Toast notifications: float over the page in the bottom-right corner -->
         <ItemsControl Grid.Column="1" ItemsSource="{Binding Toasts}" Width="380"

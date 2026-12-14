@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SenseGuard.Core.Models;
 using SenseGuard.Data.Entities;
 
@@ -15,6 +15,21 @@ public sealed class AlertHistoryReader(IDbContextFactory<SenseGuardDbContext> co
 
         var records = await db.Alerts
             .AsNoTracking()
+            .OrderByDescending(a => a.TimestampUtc)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+
+        return records.Select(ToAlert).ToList();
+    }
+
+    /// <summary>The latest alerts of one device, newest first.</summary>
+    public async Task<IReadOnlyList<Alert>> GetForDeviceAsync(string deviceKey, int count, CancellationToken cancellationToken = default)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+
+        var records = await db.Alerts
+            .AsNoTracking()
+            .Where(a => a.DeviceKey == deviceKey)
             .OrderByDescending(a => a.TimestampUtc)
             .Take(count)
             .ToListAsync(cancellationToken);

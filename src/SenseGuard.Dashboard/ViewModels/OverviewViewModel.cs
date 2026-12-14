@@ -1,7 +1,8 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using SenseGuard.Core.Models;
 using SenseGuard.Dashboard.Services;
 using SenseGuard.Data;
@@ -17,13 +18,21 @@ public partial class OverviewViewModel : ObservableObject
     private static readonly TimeSpan OfflineAfter = TimeSpan.FromSeconds(30);
 
     private readonly AlertHistoryReader _alertHistory;
+    private readonly NavigationService _navigation;
+    private readonly Func<string, DeviceDetailViewModel> _createDeviceDetail;
     private readonly Dictionary<string, DeviceCardViewModel> _cardsByKey = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Alert> _activeIncidents = new();
     private readonly DispatcherTimer _timer;
 
-    public OverviewViewModel(LiveDataService liveData, AlertHistoryReader alertHistory)
+    public OverviewViewModel(
+        LiveDataService liveData,
+        AlertHistoryReader alertHistory,
+        NavigationService navigation,
+        Func<string, DeviceDetailViewModel> createDeviceDetail)
     {
         _alertHistory = alertHistory;
+        _navigation = navigation;
+        _createDeviceDetail = createDeviceDetail;
 
         Subtitle = "Waiting for devices";
         OnlineSummary = "0 / 0";
@@ -100,6 +109,11 @@ public partial class OverviewViewModel : ObservableObject
 
         UpdateAlertSummary();
     }
+
+    /// <summary>Opens the detail page for the clicked device card.</summary>
+    [RelayCommand]
+    private void OpenDevice(DeviceCardViewModel card) =>
+        _navigation.NavigateTo(_createDeviceDetail(card.DeviceKey));
 
     private void OnReading(SensorReading reading)
     {

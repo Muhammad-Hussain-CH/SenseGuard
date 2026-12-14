@@ -1,4 +1,4 @@
-﻿using System.Threading.Channels;
+using System.Threading.Channels;
 using Microsoft.Extensions.Options;
 using SenseGuard.Core.Models;
 
@@ -12,6 +12,7 @@ namespace SenseGuard.Service.Alerts;
 public sealed class AlertEngine
 {
     private readonly AlertSettings _settings;
+    private readonly RuleStore _rules;
     private readonly ChannelWriter<Alert> _alertQueue;
     private readonly ILogger<AlertEngine> _logger;
 
@@ -22,9 +23,14 @@ public sealed class AlertEngine
     private readonly Dictionary<string, DateTime> _lastSeen = new();
     private readonly HashSet<string> _offlineDevices = new();
 
-    public AlertEngine(IOptions<AlertSettings> settings, Channel<Alert> alertQueue, ILogger<AlertEngine> logger)
+    public AlertEngine(
+        IOptions<AlertSettings> settings,
+        RuleStore rules,
+        Channel<Alert> alertQueue,
+        ILogger<AlertEngine> logger)
     {
         _settings = settings.Value;
+        _rules = rules;
         _alertQueue = alertQueue.Writer;
         _logger = logger;
     }
@@ -46,7 +52,7 @@ public sealed class AlertEngine
                     reading.TimestampUtc));
             }
 
-            foreach (var rule in _settings.Rules.Where(r => r.AppliesTo(reading)))
+            foreach (var rule in _rules.Current.Where(r => r.AppliesTo(reading)))
             {
                 EvaluateRule(rule, reading);
             }
@@ -77,11 +83,51 @@ public sealed class AlertEngine
         }
     }
 
+    /// <summary>
+    /// Called once at startup. The engine's memory is lost when the Service restarts,
+    /// so we reload incidents that were still open, letting the engine close them properly later.
+    /// </summary>
+    public void RestoreOpenIncidents(IEnumerable<Alert> openIncidents)
+    {
+        lock (_lock)
+        {
+            foreach (var incident in openIncidents)
+            {
+                if (incident.IsOfflineIncident)
+                {
+                    // The next reading from this device will raise "back online".
+                    _offlineDevices.Add(incident.DeviceId);
+                    continue;
+                }
+
+                // The incident key is "{rule name}|{device}". If that rule still exists,
+                // remember the incident as already alerted, so the next normal reading closes it.
+                var ruleName = incident.IncidentKey.Split('|')[0];
+                if (_rules.Current.Any(r => r.Name == ruleName))
+                {
+                    _breaches[incident.IncidentKey] = new BreachState(incident.TimestampUtc) { AlertSent = true };
+                }
+                else
+                {
+                    // The rule was deleted meanwhile: close the incident instead of leaving it open forever.
+                    Raise(new Alert(
+                        incident.DeviceId,
+                        incident.IncidentKey,
+                        AlertSeverity.Info,
+                        $"{ruleName}: closed",
+                        "This incident was closed because its rule no longer exists.",
+                        DateTime.UtcNow));
+                }
+            }
+
+            _logger.LogInformation("Restored open incidents from the database.");
+        }
+    }
     private void EvaluateRule(ThresholdRule rule, SensorReading reading)
     {
         // The incident key ties together the alert and its later "back to normal" message.
         var key = $"{rule.Name}|{reading.DeviceId}";
-        var unit = UnitFor(reading.SensorType);
+        var unit = SensorUnits.For(reading.SensorType);
         _breaches.TryGetValue(key, out var state);
 
         if (rule.IsViolatedBy(reading.Value))
@@ -104,7 +150,7 @@ public sealed class AlertEngine
                     AlertSeverity.Critical,
                     $"{rule.Name}: out of range",
                     $"{reading.DeviceId} {reading.SensorType} is {reading.Value:F1}{unit} " +
-                    $"(allowed: {DescribeRange(rule, unit)}) for {duration.TotalSeconds:F0} seconds.",
+                    $"(allowed: {rule.DescribeRange(unit)}) for {duration.TotalSeconds:F0} seconds.",
                     reading.TimestampUtc));
             }
         }
@@ -121,7 +167,7 @@ public sealed class AlertEngine
                     AlertSeverity.Info,
                     $"{rule.Name}: back to normal",
                     $"{reading.DeviceId} {reading.SensorType} is {reading.Value:F1}{unit} again " +
-                    $"(allowed: {DescribeRange(rule, unit)}).",
+                    $"(allowed: {rule.DescribeRange(unit)}).",
                     reading.TimestampUtc));
             }
         }
@@ -132,21 +178,6 @@ public sealed class AlertEngine
         _logger.LogWarning("ALERT [{Severity}] {Title} - {Message}", alert.Severity, alert.Title, alert.Message);
         _alertQueue.TryWrite(alert);
     }
-
-    private static string UnitFor(string sensorType) => sensorType.ToLowerInvariant() switch
-    {
-        "temperature" => "°C",
-        "humidity" => "%",
-        _ => ""
-    };
-
-    private static string DescribeRange(ThresholdRule rule, string unit) => (rule.Min, rule.Max) switch
-    {
-        (double min, double max) => $"{min:F1} to {max:F1}{unit}",
-        (double min, null) => $"at least {min:F1}{unit}",
-        (null, double max) => $"at most {max:F1}{unit}",
-        _ => "any value"
-    };
 
     private sealed class BreachState(DateTime startedUtc)
     {
