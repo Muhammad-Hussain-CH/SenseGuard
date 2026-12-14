@@ -28,7 +28,10 @@ public static class SensorReadingParser
         {
             using var document = JsonDocument.Parse(payload);
 
+            // TryGetDouble throws (instead of returning false) when the value is not a number,
+            // e.g. {"value":"hot"}, so the type is checked first.
             if (!document.RootElement.TryGetProperty("value", out var valueElement) ||
+                valueElement.ValueKind != JsonValueKind.Number ||
                 !valueElement.TryGetDouble(out var value))
             {
                 return false;
