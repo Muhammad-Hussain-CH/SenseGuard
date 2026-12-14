@@ -14,6 +14,9 @@ public partial class App : Application
 
     public App()
     {
+        // QuestPDF is free under its Community license for individuals, students and small organisations.
+        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
         var builder = Host.CreateApplicationBuilder();
 
         // Database (the Service owns the schema and runs the migrations)
@@ -22,16 +25,19 @@ public partial class App : Application
         builder.Services.AddSingleton<AlertHistoryReader>();
         builder.Services.AddSingleton<ReadingHistoryReader>();
         builder.Services.AddSingleton<RuleRepository>();
+        builder.Services.AddSingleton<ComplianceReportBuilder>();
 
         // Services
         builder.Services.AddSingleton<ThemeService>();
         builder.Services.AddSingleton<NavigationService>();
+        builder.Services.AddSingleton<FileDialogService>();
         builder.Services.AddSingleton<LiveDataService>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<LiveDataService>());
 
         // ViewModels and the window
         builder.Services.AddSingleton<OverviewViewModel>();
         builder.Services.AddSingleton<RulesViewModel>();
+        builder.Services.AddSingleton<ReportsViewModel>();
         builder.Services.AddSingleton<ShellViewModel>();
         builder.Services.AddSingleton<MainWindow>();
 
