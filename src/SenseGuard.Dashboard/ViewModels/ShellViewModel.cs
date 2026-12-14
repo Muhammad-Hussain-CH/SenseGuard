@@ -20,6 +20,7 @@ public partial class ShellViewModel : ObservableObject
 
     public ShellViewModel(
         OverviewViewModel overview,
+        RulesViewModel rules,
         LiveDataService liveData,
         ThemeService themeService,
         NavigationService navigation)
@@ -33,7 +34,7 @@ public partial class ShellViewModel : ObservableObject
             new("Devices", "", new PlaceholderViewModel("Devices", "Rename devices and set their locations.")),
             new("History", "", new PlaceholderViewModel("History", "Interactive charts of past readings.")),
             new("Alerts", "", new PlaceholderViewModel("Alerts", "A searchable log of every alert.")),
-            new("Rules", "", new PlaceholderViewModel("Rules", "Edit safe ranges and alert durations.")),
+            new("Rules", "", rules),
             new("Settings", "", new PlaceholderViewModel("Settings", "Broker address and notification settings.")),
         ];
 

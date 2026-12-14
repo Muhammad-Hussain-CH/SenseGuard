@@ -16,7 +16,7 @@ public partial class App : Application
     {
         var builder = Host.CreateApplicationBuilder();
 
-        // Database (read-only use: the Service owns the schema and runs the migrations)
+        // Database (the Service owns the schema and runs the migrations)
         builder.Services.AddDbContextFactory<SenseGuardDbContext>(options =>
             options.UseSqlite($"Data Source={DatabasePaths.DefaultDatabasePath}"));
         builder.Services.AddSingleton<AlertHistoryReader>();
@@ -31,6 +31,7 @@ public partial class App : Application
 
         // ViewModels and the window
         builder.Services.AddSingleton<OverviewViewModel>();
+        builder.Services.AddSingleton<RulesViewModel>();
         builder.Services.AddSingleton<ShellViewModel>();
         builder.Services.AddSingleton<MainWindow>();
 

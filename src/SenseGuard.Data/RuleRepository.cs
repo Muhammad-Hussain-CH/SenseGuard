@@ -4,7 +4,7 @@ using SenseGuard.Core.Models;
 namespace SenseGuard.Data;
 
 /// <summary>
-/// Reads and seeds the alert rules stored in the database.
+/// Reads, seeds and saves the alert rules stored in the database.
 /// </summary>
 public sealed class RuleRepository(IDbContextFactory<SenseGuardDbContext> contextFactory)
 {
@@ -38,5 +38,43 @@ public sealed class RuleRepository(IDbContextFactory<SenseGuardDbContext> contex
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes the stored rules exactly match the given list: updates existing rules,
+    /// adds new ones (Id = 0) and deletes the ones that are missing.
+    /// Runs in a transaction, so a failure never leaves a half-saved set of rules.
+    /// </summary>
+    public async Task ReplaceAllAsync(IReadOnlyList<ThresholdRule> rules, CancellationToken cancellationToken = default)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var existing = await db.AlertRules.ToListAsync(cancellationToken);
+        var keptIds = rules.Where(r => r.Id != 0).Select(r => r.Id).ToHashSet();
+
+        db.AlertRules.RemoveRange(existing.Where(r => !keptIds.Contains(r.Id)));
+
+        foreach (var rule in rules)
+        {
+            var target = rule.Id == 0 ? null : existing.FirstOrDefault(r => r.Id == rule.Id);
+
+            if (target is null)
+            {
+                target = new ThresholdRule();
+                db.AlertRules.Add(target);
+            }
+
+            target.Name = rule.Name;
+            target.DeviceId = rule.DeviceId;
+            target.SensorType = rule.SensorType;
+            target.Min = rule.Min;
+            target.Max = rule.Max;
+            target.DurationSeconds = rule.DurationSeconds;
+            target.IsEnabled = rule.IsEnabled;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 }

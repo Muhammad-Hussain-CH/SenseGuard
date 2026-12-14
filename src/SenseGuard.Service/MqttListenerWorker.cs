@@ -1,17 +1,15 @@
-﻿using SenseGuard.Core.Mqtt;
-using SenseGuard.Service.Alerts;
-using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
 using Microsoft.Extensions.Options;
 using MQTTnet;
 using SenseGuard.Core.Interfaces;
-using SenseGuard.Core.Models;
+using SenseGuard.Core.Mqtt;
+using SenseGuard.Data;
+using SenseGuard.Service.Alerts;
 
 namespace SenseGuard.Service;
 
 /// <summary>
-/// Background service that connects to the MQTT broker, subscribes to
-/// SenseGuard topics, parses incoming messages, and saves them to the database.
+/// Background service that connects to the MQTT broker, receives sensor readings,
+/// checks them for alerts, saves them, and reloads the rules when the Dashboard edits them.
 /// Automatically reconnects if the broker becomes unavailable.
 /// </summary>
 public sealed class MqttListenerWorker : BackgroundService
@@ -22,6 +20,8 @@ public sealed class MqttListenerWorker : BackgroundService
     private readonly MqttSettings _settings;
     private readonly IReadingRepository _repository;
     private readonly AlertEngine _alertEngine;
+    private readonly RuleRepository _ruleRepository;
+    private readonly RuleStore _ruleStore;
     private readonly MqttClientFactory _factory = new();
     private readonly IMqttClient _client;
 
@@ -29,12 +29,16 @@ public sealed class MqttListenerWorker : BackgroundService
         ILogger<MqttListenerWorker> logger,
         IOptions<MqttSettings> settings,
         IReadingRepository repository,
-        AlertEngine alertEngine)
+        AlertEngine alertEngine,
+        RuleRepository ruleRepository,
+        RuleStore ruleStore)
     {
         _logger = logger;
         _settings = settings.Value;
         _repository = repository;
         _alertEngine = alertEngine;
+        _ruleRepository = ruleRepository;
+        _ruleStore = ruleStore;
         _client = _factory.CreateMqttClient();
         _client.ApplicationMessageReceivedAsync += OnMessageReceivedAsync;
     }
@@ -65,13 +69,14 @@ public sealed class MqttListenerWorker : BackgroundService
             await _client.ConnectAsync(options, cancellationToken);
 
             var subscribeOptions = _factory.CreateSubscribeOptionsBuilder()
-                .WithTopicFilter(_settings.TopicFilter)
+                .WithTopicFilter(_settings.TopicFilter)   // sensor readings
+                .WithTopicFilter(MqttTopics.RulesChanged) // "the rules were edited, reload them"
                 .Build();
 
             await _client.SubscribeAsync(subscribeOptions, cancellationToken);
 
             _logger.LogInformation(
-                "Connected to MQTT broker at {Host}:{Port}, subscribed to '{Topic}'",
+                "Connected to MQTT broker at {Host}:{Port}, subscribed to '{Topic}' and rule changes",
                 _settings.Host, _settings.Port, _settings.TopicFilter);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -85,6 +90,13 @@ public sealed class MqttListenerWorker : BackgroundService
     private async Task OnMessageReceivedAsync(MqttApplicationMessageReceivedEventArgs e)
     {
         var topic = e.ApplicationMessage.Topic;
+
+        if (topic == MqttTopics.RulesChanged)
+        {
+            await ReloadRulesAsync();
+            return;
+        }
+
         var payload = e.ApplicationMessage.ConvertPayloadToString();
 
         if (!SensorReadingParser.TryParse(topic, payload, out var reading))
@@ -110,8 +122,25 @@ public sealed class MqttListenerWorker : BackgroundService
         }
     }
 
-  
-   
+    /// <summary>
+    /// Live reload: fetch the edited rules from the database and swap them in, without a restart.
+    /// </summary>
+    private async Task ReloadRulesAsync()
+    {
+        try
+        {
+            var rules = await _ruleRepository.GetAllAsync();
+            _ruleStore.Replace(rules);
+            _alertEngine.ReconcileWithRules();
+
+            _logger.LogInformation("Rules reloaded from the database: {Count} rules active", rules.Count(r => r.IsEnabled));
+        }
+        catch (Exception ex)
+        {
+            // Keep running with the previous rules rather than with none.
+            _logger.LogError(ex, "Could not reload rules; keeping the previous set");
+        }
+    }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {

@@ -103,26 +103,48 @@ public sealed class AlertEngine
                 // The incident key is "{rule name}|{device}". If that rule still exists,
                 // remember the incident as already alerted, so the next normal reading closes it.
                 var ruleName = incident.IncidentKey.Split('|')[0];
-                if (_rules.Current.Any(r => r.Name == ruleName))
+                if (_rules.Current.Any(r => r.Name == ruleName && r.IsEnabled))
                 {
                     _breaches[incident.IncidentKey] = new BreachState(incident.TimestampUtc) { AlertSent = true };
                 }
                 else
                 {
-                    // The rule was deleted meanwhile: close the incident instead of leaving it open forever.
-                    Raise(new Alert(
-                        incident.DeviceId,
-                        incident.IncidentKey,
-                        AlertSeverity.Info,
-                        $"{ruleName}: closed",
-                        "This incident was closed because its rule no longer exists.",
-                        DateTime.UtcNow));
+                    RaiseClosed(incident.DeviceId, incident.IncidentKey, ruleName);
                 }
             }
 
             _logger.LogInformation("Restored open incidents from the database.");
         }
     }
+
+    /// <summary>
+    /// Called after the rules were edited. Incidents whose rule was deleted, renamed or disabled
+    /// can never be closed by a reading anymore, so they are closed here.
+    /// Rules that only changed their limits need nothing: the next reading is checked against the new limits.
+    /// </summary>
+    public void ReconcileWithRules()
+    {
+        lock (_lock)
+        {
+            foreach (var key in _breaches.Keys.ToList())
+            {
+                var ruleName = key.Split('|')[0];
+                if (_rules.Current.Any(r => r.Name == ruleName && r.IsEnabled))
+                {
+                    continue;
+                }
+
+                var state = _breaches[key];
+                _breaches.Remove(key);
+
+                if (state.AlertSent)
+                {
+                    RaiseClosed(key[(ruleName.Length + 1)..], key, ruleName);
+                }
+            }
+        }
+    }
+
     private void EvaluateRule(ThresholdRule rule, SensorReading reading)
     {
         // The incident key ties together the alert and its later "back to normal" message.
@@ -172,6 +194,15 @@ public sealed class AlertEngine
             }
         }
     }
+
+    private void RaiseClosed(string deviceId, string incidentKey, string ruleName) =>
+        Raise(new Alert(
+            deviceId,
+            incidentKey,
+            AlertSeverity.Info,
+            $"{ruleName}: closed",
+            "This incident was closed because its rule was removed, renamed or disabled.",
+            DateTime.UtcNow));
 
     private void Raise(Alert alert)
     {

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
@@ -8,12 +8,13 @@ using SenseGuard.Core.Mqtt;
 namespace SenseGuard.Dashboard.Services;
 
 /// <summary>
-/// Subscribes to live readings and alerts over MQTT so the dashboard updates instantly.
+/// Subscribes to live readings and alerts over MQTT so the dashboard updates instantly,
+/// and publishes notifications (like "rules changed") to the Service.
 /// Reconnects automatically if the broker becomes unavailable.
 /// </summary>
 public sealed class LiveDataService : BackgroundService
 {
-    // These move to the Settings screen in Stage 4.
+    // These move to the Settings screen later.
     private const string BrokerHost = "localhost";
     private const int BrokerPort = 1883;
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
@@ -43,6 +44,22 @@ public sealed class LiveDataService : BackgroundService
             ConnectionChanged?.Invoke(false);
             return Task.CompletedTask;
         };
+    }
+
+    /// <summary>Publishes a message to the broker. Throws if the broker is not connected.</summary>
+    public async Task PublishAsync(string topic, string payload)
+    {
+        if (!_client.IsConnected)
+        {
+            throw new InvalidOperationException("The dashboard is not connected to the MQTT broker.");
+        }
+
+        var message = new MqttApplicationMessageBuilder()
+            .WithTopic(topic)
+            .WithPayload(payload)
+            .Build();
+
+        await _client.PublishAsync(message);
     }
 
     // Run the connection loop on a background thread so it never touches the UI thread.
